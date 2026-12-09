@@ -84,6 +84,9 @@ def _wait_port(port, timeout=12):
             time.sleep(0.3)
     return False
 
+PREPROXY = os.environ.get("SCREEN_PREPROXY", "")  # e.g. socks5h://127.0.0.1:9050 (Tor); empty = direct
+FETCH_PROXY = os.environ.get("FETCH_PROXY", "")  # e.g. http://127.0.0.1:8913; empty = direct
+
 def start_chain(pcr):
     """临时 sing-box: http 入站 18123 -> ur-out(http+TLS, 子域名token) -> detour Tor(9050) -> UR 边缘。
     egress 测试全走本地链，避免直连新边缘端口触发门禁批准卡。返回 (proc, local_url, cfg_path)。"""
@@ -91,17 +94,15 @@ def start_chain(pcr):
     cfg = {
         "log": {"level": "warn"},
         "dns": {"servers": [{"type": "https", "tag": "doh", "server": "1.1.1.1",
-                             "server_port": 443, "path": "/dns-query", "detour": "tor-out",
+                             "server_port": 443, "path": "/dns-query", "detour": "ur-out",
                              "tls": {"enabled": True, "server_name": "cloudflare-dns.com"}}],
                 "final": "doh"},
         "inbounds": [{"type": "http", "tag": "in", "listen": "127.0.0.1",
                       "listen_port": CHAIN_PORT}],
         "outbounds": [
-            {"type": "socks", "tag": "tor-out", "server": "127.0.0.1",
-             "server_port": 9050, "version": "5"},
             {"type": "http", "tag": "ur-out", "server": host,
              "server_port": pcr["https_proxy_port"],
-             "tls": {"enabled": True, "server_name": host}, "detour": "tor-out"},
+             "tls": {"enabled": True, "server_name": host}},
         ],
         "route": {"final": "ur-out"},
     }
