@@ -261,11 +261,14 @@ def parse_ping0(text):
     if m: res["ping0_location"] = m.group(1).strip()
     return res
 
+PREPROXY = os.environ.get("SCREEN_PREPROXY", "")  # e.g. socks5h://127.0.0.1:9050 (Tor); empty = direct
+FETCH_PROXY = os.environ.get("FETCH_PROXY", "")  # e.g. http://127.0.0.1:8913; empty = direct
+
 def ping0_check(ip):
     try:
         from scrapling.fetchers import StealthyFetcher
         page = StealthyFetcher.fetch(
-            f"https://ping0.cc/ip/{ip}", proxy="http://127.0.0.1:8913",
+            f"https://ping0.cc/ip/{ip}", proxy=(FETCH_PROXY or None),
             headless=True, network_idle=True, solve_cloudflare=True,
             wait_selector="text=风控值", wait_selector_state="visible",
             timeout=240000, retries=1, retry_delay=5)
@@ -282,7 +285,7 @@ def scamalytics_check(ip):
     try:
         from scrapling.fetchers import StealthyFetcher
         page = StealthyFetcher.fetch(
-            f"https://scamalytics.com/ip/{ip}", proxy="http://127.0.0.1:8913",
+            f"https://scamalytics.com/ip/{ip}", proxy=(FETCH_PROXY or None),
             headless=True, network_idle=True, solve_cloudflare=True,
             timeout=240000, retries=1, retry_delay=5)
         text = page.get_all_text(separator=" ") if hasattr(page, "get_all_text") else ""
