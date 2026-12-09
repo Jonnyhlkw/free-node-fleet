@@ -78,6 +78,9 @@ def clean_enough(ip, host, http_port, tok, expect_cc="US"):
         return False, info, ipd
     return True, info, ipd
 
+PREPROXY = os.environ.get("SCREEN_PREPROXY", "")  # e.g. socks5h://127.0.0.1:9050 (Tor); empty = direct
+FETCH_PROXY = os.environ.get("FETCH_PROXY", "")  # e.g. http://127.0.0.1:8913; empty = direct
+
 def egress_ip_tor(w):
     """Tor-chained egress fallback: some edges (e.g. JP line's edge-3) time
     out on the VM-direct path while the exit itself is alive; the phone
@@ -87,10 +90,11 @@ def egress_ip_tor(w):
         return None
     for _ in range(3):
         try:
-            p = subprocess.run(["curl", "-s", "-m", "30", "--preproxy",
-                                "socks5h://127.0.0.1:9050", "-x", purl,
-                                "https://api.ipify.org?format=json"],
-                               capture_output=True, text=True, timeout=45)
+            cmd = ["curl", "-s", "-m", "30"]
+            if PREPROXY:
+                cmd += ["--preproxy", PREPROXY]
+            cmd += ["-x", purl, "https://api.ipify.org?format=json"]
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
             return json.loads(p.stdout)["ip"]
         except Exception:
             time.sleep(5)
