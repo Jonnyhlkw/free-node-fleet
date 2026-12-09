@@ -617,5 +617,11 @@ rules:
     log("configs_written", files=[yaml_name])
 
 if __name__ == "__main__":
-    cmd = sys.argv[1]
-    {"setup": setup, "enum": enum, "screen": screen, "finalize": finalize}[cmd]()
+    if len(sys.argv) < 2 or sys.argv[1] not in ("setup", "enum", "screen", "finalize"):
+        print("usage: python3 scripts/screen.py <setup|enum|screen|finalize>")
+        print("  setup    check creds and account state")
+        print("  enum     enumerate candidate providers by city")
+        print("  screen   run the four-gate screening")
+        print("  finalize bind the winner and write client configs")
+        sys.exit(2)
+    {"setup": setup, "enum": enum, "screen": screen, "finalize": finalize}[sys.argv[1]]()
