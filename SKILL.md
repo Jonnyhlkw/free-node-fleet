@@ -21,6 +21,15 @@ description: 全球免费节点舰队：URnetwork 住宅出口四门筛选/绑�
 - 入口层决定体验：入口地址稳定、离用户近，延迟才压得住。
 - 舰队层决定韧性：单点死了有替补，额度耗尽有轮换。
 
+## 前置条件（普通 Muse / 任意 Agent 都能跑）
+
+- 一台能跑命令的机器（Muse 的云电脑、自己的 VPS、本地 Linux/macOS 均可）：Python 3.10+、curl。
+- sing-box 二进制（筛选与验收要用）：跑仓库根目录的 `setup.sh` 自动下载官方版到 `bin/`，或自装后设 `SINGBOX_BIN`。
+- URnetwork 免费账号（ur.io 注册，一条出口一个账号）；GitHub 账号（入口层部署与订阅托管）；手机客户端 FlClash（mihomo）或 Shadowrocket。
+- 可选：本地 Tor（筛选流量走 Tor 链减少直连暴露）——设环境变量 `SCREEN_PREPROXY=socks5h://127.0.0.1:9050` 启用，不设则直连，功能不受影响。
+- 可选：Scrapling（`pip install "scrapling[fetchers]"`）——只有 Scamalytics/Ping0 两道信誉检查需要；没有也能跑，其余两门照常判定，信誉门标注未验证。
+- Muse 用户：把本目录放进 `~/workspace/custom-skills/free_node_fleet/` 即可被技能系统发现；脚本全部是普通 Python + curl，不依赖任何私有工具。
+
 ## 账号与纪律（先立规矩再动手）
 
 1. **实际消费必须为 0**。绑卡可以谈，验卡扣款不行；试用可要，到期自动转付费的提前掐断；身份给到邮箱为止，证件 KYC 一律不碰。
@@ -39,7 +48,7 @@ URnetwork Free 档：30GiB/天，**每账号同时只有 1 条活出口**。要�
 
 - **按城市枚举，别用全国质量桶**：质量桶会被机房出口占满。`find-provider-locations` 取城市 location_id → `find-providers2` 逐城枚举候选。已知机房 IP 读到就跳过。脚本：`scripts/screen.py`（enum/screen/finalize 三段）。
 - 国家层 = 整国所有城市池一起枚举；城市层 = 只抽一座城市。池子小（如日本 4 个对端）时用国家层扩大候选。
-- 筛选流量走 Tor 链（`curl --preproxy socks5h://127.0.0.1:9050`），减少直连暴露；终选直连测速给真实速度。
+- 筛选流量可选走 Tor 链（设 `SCREEN_PREPROXY=socks5h://127.0.0.1:9050`），减少直连暴露；不设则直连。终选一律直连测速给真实速度。
 
 ### 四门洁净判定（全过才算合格）
 
