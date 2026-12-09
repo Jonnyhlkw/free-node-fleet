@@ -41,12 +41,17 @@ def _need_creds(path):
     if not os.path.exists(path):
         sys.exit(f"missing creds file: {path} — copy creds-template.json, fill in your own account, chmod 600, then re-run")
 
+PREPROXY = os.environ.get("SCREEN_PREPROXY", "")  # e.g. socks5h://127.0.0.1:9050 (Tor); empty = direct
+FETCH_PROXY = os.environ.get("FETCH_PROXY", "")  # e.g. http://127.0.0.1:8913; empty = direct
+
 def curl_via_tor(proxy_url, url, timeout=30, write_fmt=None, extra=None, verbose=False):
     if "speed.cloudflare.com" in url:
         return _orig_curl_via(proxy_url, url, timeout=timeout, write_fmt=write_fmt,
                               extra=extra, verbose=verbose)
-    cmd = ["curl", "-s", "-m", str(timeout), "--preproxy", "socks5h://127.0.0.1:9050",
-           "-x", proxy_url]
+    cmd = ["curl", "-s", "-m", str(timeout)]
+    if PREPROXY:
+        cmd += ["--preproxy", PREPROXY]
+    cmd += ["-x", proxy_url]
     if verbose:
         cmd.insert(2, "-v")
     if extra:
@@ -372,8 +377,8 @@ def screen_candidate(acct, cfg, pid, source):
 # ---------------- 测速 ----------------
 def download25(purl, via_tor=False):
     extra = ["-o", "/dev/null"]
-    if via_tor:
-        extra += ["--preproxy", "socks5h://127.0.0.1:9050"]
+    if via_tor and PREPROXY:
+        extra += ["--preproxy", PREPROXY]
     r = _orig_curl_via(purl, "https://speed.cloudflare.com/__down?bytes=25000000",
                        timeout=240,
                        write_fmt="%{speed_download} %{http_code} %{size_download} %{time_total}",
@@ -589,15 +594,24 @@ def write_configs(acct, w):
 
 # ---------------- 信誉中继 ----------------
 def ensure_relay():
+    if not FETCH_PROXY:
+        log("FETCH_PROXY unset: reputation checks fetch directly (no local relay)")
+        return None
+    from urllib.parse import urlparse
+    u = urlparse(FETCH_PROXY)
+    host, port = u.hostname or "127.0.0.1", u.port or 80
     s = socket.socket()
     s.settimeout(1)
     try:
-        s.connect(("127.0.0.1", 8913))
+        s.connect((host, port))
         s.close()
         return None
     except Exception:
         pass
-    log("starting chain-relay on 8913 for scamalytics/ping0")
+    if not os.path.exists(os.path.join(HERE, "chain-relay.py")):
+        log(f"FETCH_PROXY {FETCH_PROXY} unreachable and chain-relay.py not present; reputation checks may fail")
+        return None
+    log(f"starting chain-relay on {port} for scamalytics/ping0")
     lf = open("/tmp/chain-relay-multicountry.log", "ab")
     proc = subprocess.Popen([sys.executable, os.path.join(HERE, "chain-relay.py")],
                             stdout=lf, stderr=lf, cwd=HERE)
@@ -605,7 +619,7 @@ def ensure_relay():
     while time.time() - t0 < 30:
         s = socket.socket(); s.settimeout(1)
         try:
-            s.connect(("127.0.0.1", 8913)); s.close()
+            s.connect((host, port)); s.close()
             log("chain-relay up")
             return proc
         except Exception:
